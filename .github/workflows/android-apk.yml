@@ -1,0 +1,86 @@
+name: Build Android APK
+
+# Builds on pushes to main, pull requests, and manual runs.
+# The debug APK is downloadable from the run's artifacts (30-day retention)
+# as described in README_ANDROID.md. It is a test build, not Play-signed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, test & web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies (lockfile-exact)
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Web build (also runs typecheck)
+        run: npm run build
+
+      - name: Audit production+dev dependencies (fail on high/critical)
+        run: npm audit --audit-level=high
+
+  android:
+    name: Build debug APK
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: >
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          "platform-tools"
+
+      - name: Install dependencies (lockfile-exact)
+        run: npm ci
+
+      - name: Sync web assets into the Android project
+        run: npm run android:sync
+
+      - name: Assemble debug APK
+        run: node scripts/build-apk.mjs
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kharcha-Tracker-Pro-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

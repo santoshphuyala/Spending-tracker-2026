@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/* Class-based dark mode (Settings -> Theme) instead of media-only. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+body {
+  font-family:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "Noto Sans Devanagari", sans-serif;
+}
