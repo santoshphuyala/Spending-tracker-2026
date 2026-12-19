@@ -89,6 +89,7 @@ const EXPENSE_PRESETS = [
 
 const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const AD_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const AD_MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTHS_NE = ["जनवरी", "फेब्रुअरी", "मार्च", "अप्रिल", "मे", "जुन", "जुलाई", "अगस्ट", "सेप्टेम्बर", "अक्टोबर", "नोभेम्बर", "डिसेम्बर"];
 
 const inputClass =
@@ -132,11 +133,40 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
   );
 }
 
-function miniPeriodLabel(period: MonthPeriod): string {
+/** Short chart label for a period: English month in AD mode, BS month in BS mode. */
+function miniPeriodLabel(period: MonthPeriod, cal: CalendarMode, lang: Lang): string {
+  if (cal === "BS") {
+    try {
+      const bs = adToBs(period.startAD);
+      return `${BS_MONTHS[bs.month - 1][lang].slice(0, 3)} ${bs.year}`;
+    } catch { /* fall through to the English label */ }
+  }
   const start = period.startAD;
   const y = start.slice(0, 4);
   const m = Number(start.slice(5, 7));
   return `${AD_MONTHS_SHORT[m - 1]} ${y}`;
+}
+
+/** Period-bar heading: English month/date in AD mode, BS monthly date in BS mode. */
+function periodHeading(period: MonthPeriod, periodType: PeriodType, cal: CalendarMode, lang: Lang): string {
+  if (periodType === "daily") {
+    return cal === "BS" ? formatBs(period.startAD, lang) : formatAd(period.startAD, lang);
+  }
+  if (periodType === "yearly") {
+    if (cal === "BS") {
+      try { return `${adToBs(period.startAD).year} BS`; } catch { /* fall through */ }
+    }
+    return period.startAD.slice(0, 4);
+  }
+  // weekly / biweekly / monthly -> month of the period start
+  if (cal === "BS") {
+    try {
+      const bs = adToBs(period.startAD);
+      return `${BS_MONTHS[bs.month - 1][lang]} ${bs.year}`;
+    } catch { /* fall through */ }
+  }
+  const m = Number(period.startAD.slice(5, 7));
+  return `${AD_MONTHS_FULL[m - 1]} ${period.startAD.slice(0, 4)}`;
 }
 
 export default function App() {
@@ -264,25 +294,34 @@ export default function App() {
 
   useEffect(() => { saveState(state); }, [state]);
 
-  // Daily reminder check on launch (session-scoped once per day).
+  // Daily reminder: checked on launch and every minute while open (once per day).
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
+  );
   useEffect(() => {
-    const rt = state.settings.reminderTime;
-    if (!rt) return;
-    const today = todayAd();
-    try {
-      if (sessionStorage.getItem("st-reminded") === today) return;
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      if (hhmm >= rt) {
-        sessionStorage.setItem("st-reminded", today);
-        setMessage(`⏰ ${t.reminder}: ${rt} — remember to log today's spending.`);
-        if ("Notification" in window && Notification.permission === "granted") {
-          try { new Notification(t.appTitle, { body: t.reminder }); } catch { /* ignore */ }
+    const tt = stringsFor(langState);
+    const check = () => {
+      const rt = settings.reminderTime;
+      if ("Notification" in window) setNotifPerm(Notification.permission);
+      if (!rt) return;
+      const today = todayAd();
+      try {
+        if (sessionStorage.getItem("st-reminded") === today) return;
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        if (hhmm >= rt) {
+          sessionStorage.setItem("st-reminded", today);
+          setMessage(`⏰ ${tt.reminder}: ${rt} — ${tt.reminderBody}`);
+          if ("Notification" in window && Notification.permission === "granted") {
+            try { new Notification(tt.appTitle, { body: tt.reminderBody }); } catch { /* ignore */ }
+          }
         }
-      }
-    } catch { /* ignore */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      } catch { /* ignore */ }
+    };
+    check();
+    const id = window.setInterval(check, 60000);
+    return () => window.clearInterval(id);
+  }, [settings.reminderTime, langState]);
 
   /* ---------- derived ---------- */
 
@@ -316,8 +355,8 @@ export default function App() {
   );
   const cashflow = useMemo(() => cashflowSeries(state, periodAnchor, 12), [state, periodAnchor]);
   const balancePoints = useMemo(
-    () => cashflow.map((p) => ({ label: miniPeriodLabel(p), balanceMinor: balanceAtMinor(state, p.endAD) })),
-    [cashflow, state],
+    () => cashflow.map((p) => ({ label: miniPeriodLabel(p, calendar, langState), balanceMinor: balanceAtMinor(state, p.endAD) })),
+    [cashflow, state, calendar, langState],
   );
   const catBudgetRows = useMemo(() => categoryBudgets(state, period), [state, period]);
   const upcoming = useMemo(() => upcomingOccurrences(state, todayAd(), 30, 6), [state]);
@@ -763,8 +802,8 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" aria-label={t.previous} className="rounded-lg border border-slate-300 p-2 dark:border-slate-700" onClick={() => setPeriodAnchor(shiftPeriod(period.startAD, -1, settings).startAD)}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
                 <div className="min-w-0 flex-1 text-center">
-                  <p className="text-base font-semibold">{periodTypeLabels[settings.periodType]}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{displayDate(period.startAD)} → {displayDate(period.endAD)}</p>
+                  <p className="text-base font-semibold">{periodHeading(period, settings.periodType, calendar, langState)}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{settings.periodType === "daily" ? periodTypeLabels[settings.periodType] : `${periodTypeLabels[settings.periodType]} · ${displayDate(period.startAD)} → ${displayDate(period.endAD)}`}</p>
                 </div>
                 <button type="button" aria-label={t.next} className="rounded-lg border border-slate-300 p-2 dark:border-slate-700" onClick={() => setPeriodAnchor(shiftPeriod(period.startAD, 1, settings).startAD)}><ChevronRight className="h-4 w-4" aria-hidden /></button>
                 <button type="button" className={ghostButtonClass} onClick={() => setPeriodAnchor(todayAd())}>{t.today}</button>
@@ -1148,7 +1187,7 @@ export default function App() {
             <section className={sectionClass} aria-label={t.cashflow}>
               <h2 className="mb-3 text-base font-semibold">{t.cashflow} (12 × {periodTypeLabels[settings.periodType]})</h2>
               <CashflowChart
-                points={cashflow.map((p) => ({ label: calendar === "BS" ? (() => { try { const bs = adToBs(p.startAD); return `${BS_MONTHS[bs.month - 1][langState].slice(0, 3)} ${bs.year}`; } catch { return miniPeriodLabel(p); } })() : miniPeriodLabel(p), incomeMinor: p.incomeMinor, expenseMinor: p.expenseMinor }))}
+                points={cashflow.map((p) => ({ label: miniPeriodLabel(p, calendar, langState), incomeMinor: p.incomeMinor, expenseMinor: p.expenseMinor }))}
                 format={(n) => fmt(n)} incomeLabel={t.income} expenseLabel={t.expense} />
             </section>
             <section className={sectionClass} aria-label={t.balanceHistory}>
@@ -1501,6 +1540,12 @@ export default function App() {
                     </span>
                   </Field>
                   <p className="mt-1 text-[11px] text-slate-400">{t.reminderHint}</p>
+                  {notifPerm !== "unsupported" && (
+                    <button type="button" className={ghostButtonClass} disabled={notifPerm === "granted"}
+                      onClick={() => { void Notification.requestPermission().then((perm) => setNotifPerm(perm)); }}>
+                      {notifPerm === "granted" ? `✓ ${t.enableNotifications}` : t.enableNotifications}
+                    </button>
+                  )}
                 </div>
                 <div>
                   <p className="mb-1 text-xs font-medium text-slate-600 dark:text-slate-400">{t.pinLock}</p>

@@ -161,6 +161,8 @@ interface StringsShape {
   fxHint: string;
   reminder: string;
   reminderHint: string;
+  reminderBody: string;
+  enableNotifications: string;
   pinLock: string;
   pinHint: string;
   setPin: string;
@@ -326,7 +328,9 @@ const EN: StringsShape = {
   fxRates: "FX rates to base currency",
   fxHint: "1 unit of the currency = this many base units. Leave blank to exclude that currency from converted totals.",
   reminder: "Daily reminder time",
-  reminderHint: "On launch, if this time has passed today, a reminder is shown (browser notification permission may be asked).",
+  reminderHint: "Checked on launch and every minute while the app is open. Enable browser notifications for a system reminder too.",
+  reminderBody: "Remember to log today's spending.",
+  enableNotifications: "Enable notifications",
   pinLock: "PIN lock",
   pinHint: "Local PIN lock (4–6 digits). Stored as a salted hash only. Clearing site data removes it — export a backup first.",
   setPin: "Set PIN",
@@ -356,6 +360,8 @@ const EN: StringsShape = {
 };
 
 const NE: Partial<Strings> = {
+  reminderBody: "आजको खर्च लेख्न नबिर्सनुहोस्।",
+  enableNotifications: "सूचना सक्षम पार्नुहोस्",
   appTitle: "खर्च ट्र्याकर",
   tagline: "खर्च, आम्दानी, खाता र बजेट — AD/BS, EN/ने",
   expense: "खर्च",
