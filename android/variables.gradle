@@ -1,5 +1,9 @@
 ext {
     minSdkVersion = 23
+    // NOTE (release blocker): compile/target SDK 35 are below current
+    // Play Store submission requirements. Before a Play release, upgrade
+    // Capacitor (which raises these together with the AGP) rather than
+    // bumping the numbers blindly — see README_ANDROID.md.
     compileSdkVersion = 35
     targetSdkVersion = 35
     androidxActivityVersion = '1.9.2'
