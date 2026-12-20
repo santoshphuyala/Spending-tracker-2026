@@ -23,6 +23,12 @@ pub struct AppFile {
     omitted: bool,
 }
 
+#[derive(Debug, Serialize, PartialEq)]
+pub struct AppFileSnapshot {
+    files: Vec<AppFile>,
+    errors: Vec<String>,
+}
+
 fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_config_dir()
@@ -207,9 +213,11 @@ fn walk_app_files(
     depth: usize,
     omit_heavy: bool,
     total_bytes: &mut u64,
+    truncated: &mut bool,
     files: &mut Vec<AppFile>,
 ) -> Result<(), String> {
     if depth > MAX_APP_FILE_DEPTH {
+        *truncated = true;
         return Ok(());
     }
     let entries = fs::read_dir(directory)
@@ -237,12 +245,17 @@ fn walk_app_files(
                 depth + 1,
                 omit_heavy,
                 total_bytes,
+                truncated,
                 files,
             )?;
             continue;
         }
-        if !file_type.is_file() || is_internal_app_file(&name) || files.len() >= MAX_APP_FILES {
+        if !file_type.is_file() || is_internal_app_file(&name) {
             continue;
+        }
+        if files.len() >= MAX_APP_FILES {
+            *truncated = true;
+            break;
         }
         let metadata = entry
             .metadata()
@@ -275,9 +288,10 @@ fn walk_app_files(
     Ok(())
 }
 
-fn collect_app_files(roots: &[(&str, PathBuf)], omit_heavy: bool) -> Result<Vec<AppFile>, String> {
+fn collect_app_files(roots: &[(&str, PathBuf)], omit_heavy: bool) -> Result<AppFileSnapshot, String> {
     let mut files = Vec::new();
     let mut total_bytes = 0_u64;
+    let mut truncated = false;
     for (prefix, root) in roots {
         if !root.is_dir() {
             continue;
@@ -289,15 +303,21 @@ fn collect_app_files(roots: &[(&str, PathBuf)], omit_heavy: bool) -> Result<Vec<
             0,
             omit_heavy,
             &mut total_bytes,
+            &mut truncated,
             &mut files,
         )?;
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok(files)
+    let errors = if truncated {
+        vec!["app-owned file traversal limit reached; additional files were not included".to_owned()]
+    } else {
+        Vec::new()
+    };
+    Ok(AppFileSnapshot { files, errors })
 }
 
 #[tauri::command]
-pub fn read_app_files(app: AppHandle, omit_heavy: bool) -> Result<Vec<AppFile>, String> {
+pub fn read_app_files(app: AppHandle, omit_heavy: bool) -> Result<AppFileSnapshot, String> {
     let data_dir = app
         .path()
         .app_data_dir()
@@ -445,19 +465,36 @@ mod tests {
         .unwrap();
         fs::write(root.join("manual.json"), "keep").unwrap();
 
-        let files = collect_app_files(&[("data", root.clone())], false).unwrap();
-        assert_eq!(files.len(), 3);
-        assert!(files.iter().any(|file| file.path == "data/manual.json"));
-        let note = files.iter().find(|file| file.path == "data/nested/note.txt").unwrap();
+        let snapshot = collect_app_files(&[("data", root.clone())], false).unwrap();
+        assert_eq!(snapshot.files.len(), 3);
+        assert!(snapshot.errors.is_empty());
+        assert!(snapshot.files.iter().any(|file| file.path == "data/manual.json"));
+        let note = snapshot.files.iter().find(|file| file.path == "data/nested/note.txt").unwrap();
         assert_eq!(note.data.as_deref(), Some("4KSo4KWH4KSq4KS+4KSy4KWA"));
-        let binary = files.iter().find(|file| file.path == "data/nested/data.bin").unwrap();
+        let binary = snapshot.files.iter().find(|file| file.path == "data/nested/data.bin").unwrap();
         assert_eq!(binary.data.as_deref(), Some("AAEC/w=="));
-        assert!(!files.iter().any(|file| file.path.contains("backup-destination")));
-        assert!(!files.iter().any(|file| file.path.contains("auto-backup-manifest")));
-        assert!(!files.iter().any(|file| file.path.contains("kharcha-auto-")));
+        assert!(!snapshot.files.iter().any(|file| file.path.contains("backup-destination")));
+        assert!(!snapshot.files.iter().any(|file| file.path.contains("auto-backup-manifest")));
+        assert!(!snapshot.files.iter().any(|file| file.path.contains("kharcha-auto-")));
 
         let omitted = collect_app_files(&[("data", root.clone())], true).unwrap();
-        assert!(omitted.iter().all(|file| file.omitted && file.data.is_none()));
+        assert!(omitted.files.iter().all(|file| file.omitted && file.data.is_none()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reports_when_app_file_traversal_depth_is_limited() {
+        let root = temp_dir();
+        let mut nested = root.clone();
+        for index in 0..=MAX_APP_FILE_DEPTH {
+            nested = nested.join(format!("level-{index}"));
+        }
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("note.txt"), "deep file").unwrap();
+
+        let snapshot = collect_app_files(&[("data", root.clone())], false).unwrap();
+        assert!(snapshot.files.is_empty());
+        assert!(snapshot.errors.iter().any(|error| error.contains("traversal limit")));
         fs::remove_dir_all(root).unwrap();
     }
 

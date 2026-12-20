@@ -12,6 +12,19 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.json'
       - '.github/workflows/windows-installer.yml'
+      - 'rust-toolchain.toml'
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/windows-installer.yml'
+      - 'rust-toolchain.toml'
   workflow_dispatch:
 
 permissions:
@@ -29,13 +42,13 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.88.0
       - name: Install JavaScript dependencies
         run: npm ci
-      - name: Build all-in-one HTML
-        run: npm run build
-      - name: Run JavaScript tests
-        run: npm test
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+      - name: Build and verify the web app
+        run: npm run check
       - name: Test native backup commands
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build Windows NSIS installer

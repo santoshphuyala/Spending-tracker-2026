@@ -1,42 +1,30 @@
-# Code review and platform notes
+# Review status and remaining platform checks
 
-## Original uploaded app
+## Improvements applied
 
-The uploaded file was a self-contained, minified React 19 and Tailwind application (approximately 391 KB). It included localStorage persistence, IndexedDB legacy-data migration, AD/BS calendar features, loans, shopping, wishlist, budgets, reports, and backup tools. No external runtime script or stylesheet dependency was found.
+- The backup scheduler records the last attempt independently of the last successful backup, backs off after unchanged/failed attempts, and reschedules when a destination is missing.
+- Native file-read errors and traversal limits are recorded in snapshots and surfaced as partial-backup status instead of a misleading success message.
+- JSON restore now validates transaction/list/settings and archive-section shapes, supports current and legacy formats, restores the six core app data groups, and rolls back localStorage writes if a multi-key restore fails. Archive-only IndexedDB/native-file sections trigger a warning instead of a false claim of complete recovery.
+- Manual JSON export now includes the restore-compatible account/category data and omits the local PIN. Automatic snapshots also exclude the PIN and lock-enabled flag.
+- Local app storage write errors show a visible warning. Backup-settings persistence failures remain visible as well.
+- The optional four-digit PIN is described as a convenience UI lock, not encryption; the default PIN and hint were removed. JSON backups are explicitly labeled unencrypted, Android OS app-data backup is disabled, and the README explains the remaining data-protection limits.
+- The calculator uses a small arithmetic parser instead of `Function`; the Tauri CSP no longer allows `unsafe-eval`.
+- Capacitor was upgraded to 8.7.1 with matching Android/plugin versions. The Android project now targets the corresponding JDK 21 / AGP 8.13 / SDK 36 toolchain. NPM audit checks are included in CI.
+- Both native workflows now run on pull requests. Tests cover the scheduler failure paths, partial snapshots, complete and failed restore, PIN omission, arithmetic parsing, security configuration, and generated Android HTML consistency.
+- Build integration points are explicit markers rather than exact matches against minifier output. The checked-in Android HTML asset is tested against the generated browser HTML.
+- The browser timer limitation and unverified 2100–2199 Bikram Sambat projections are stated in the UI/docs. A repeatable native/browser acceptance checklist is in [docs/device-acceptance.md](docs/device-acceptance.md).
 
-Earlier fixes retained in this branch:
+## Remaining work that needs source data or native tooling
 
-1. **Erase all** clears transactions instead of restoring demo data.
-2. Viewport zoom is allowed for accessibility.
-3. The bundled script is a classic end-of-body script for broader WebView compatibility.
-4. Manual JSON/CSV export and clipboard behavior are routed through the shared native bridge.
+- **Original React source:** the repository only contains the supplied minified application bundle. Marker-based integration reduces build fragility, but recovering and modularizing the original source and source maps requires the upstream source; it is not present in this checkout.
+- **Bikram Sambat accuracy:** the app labels 2100–2199 as unverified projections. Replacing those values or certifying conversion accuracy requires an authoritative calendar dataset and review; do not rely on the future-year projections for financial reporting.
+- **Physical-device validation:** Android filesystem permissions, WebView background behavior, Windows folder-picker/OneDrive behavior, and printing need the manual acceptance checklist on supported devices. CI only compiles the native artifacts and runs mocks.
+- **Cargo lockfile:** the Windows workflow now pins Rust 1.88.0, but this sandbox has no Cargo/Rust toolchain, so a `src-tauri/Cargo.lock` could not be generated and validated here. Generate and commit it from a Rust-enabled environment before treating native Rust dependency resolution as fully reproducible.
 
-## Desktop and Android integration
+## Validation
 
-- Added a Tauri 2 Windows desktop wrapper and NSIS installer configuration.
-- Added Capacitor 6 Android integration while preserving the `https://kharcha.local/` WebView origin.
-- Added `@capacitor/filesystem` and `@capacitor/clipboard`; `cap sync` generates the plugin manifest used by CI verification.
-- Added original app-icon artwork and Santosh Phuyal developer/copyright metadata in the web UI, package metadata, Android manifest/resources, Tauri bundle metadata, README, and NOTICE.
-
-## Automatic backup review
-
-The optional scheduler snapshots localStorage, IndexedDB (including blobs), and app-owned files, uses native desktop/Android destinations, and downloads in a plain browser. It does not use OAuth or cloud API keys. Desktop sync-folder cloud uploading is performed by the user's chosen desktop cloud client, not by this app. File enumeration is restricted to Tauri app data/config directories and fixed Android app-owned folders; it never scans the whole device or accepts a page-supplied path.
-
-The Rust commands accept no destination path from JavaScript. Automatic filenames are strictly validated, and a private manifest ensures pruning only touches files written as automatic backups. Android uses a corresponding local manifest for retention. Browser downloads cannot be pruned by a browser and are left to the user.
-
-## Remaining improvements recommended
-
-- **Security:** the optional PIN is stored in localStorage and defaults to `1234`. This is only a UI lock, not encryption. Use Android Keystore or device biometric authentication for sensitive financial data, and remove the default-PIN hint.
-- **Maintainability:** recover the unminified React source and source maps, split the large bundle into modules, and expand automated tests. The current minified file is difficult to audit and maintain.
-- **Calculator safety:** the calculator uses `Function` after a character check. Replace it with a small arithmetic parser rather than dynamic code evaluation.
-- **Import and storage robustness:** validate the complete backup schema, handle malformed records explicitly, and surface localStorage quota/write failures instead of failing silently.
-- **Calendar accuracy:** BS years 2100–2199 are described as indicative projections. Verify them against an authoritative calendar before relying on them for financial records.
-- **Device testing:** test the native folder picker, public Documents permissions, IndexedDB migration, printing/PDF behavior, and Windows WebView2 behavior on physical devices. Automated CI verifies compilation and the shared HTML, not every device-specific interaction.
-
-## Validation performed locally
-
-- JavaScript syntax checks passed for the new shared modules and build scripts.
-- Ten Node tests passed: configuration, filenames, localStorage/IndexedDB/app-file snapshots, blob and heavy-file handling, unchanged-data skipping, manual backups, oversized-snapshot retry, settings persistence, the all-in-one HTML smoke test, and mocked Tauri IPC commands.
-- The generated all-in-one HTML passed jsdom render smoke tests in browser and mocked Tauri runtimes, exposing the More-screen backup panel and attribution footer without JavaScript errors.
-- `npx cap sync android` completed and `capacitor.plugins.json` contains both Filesystem and Clipboard plugins.
-- Android compilation and Windows NSIS compilation are delegated to the GitHub Actions workflows because this sandbox has no Java or Rust toolchain.
+- `npm run check` passed: 24 tests, including generated HTML/browser/Tauri mocks.
+- `npm audit --audit-level=high` and `npm audit --omit=dev` reported zero vulnerabilities.
+- `npx cap sync android` and `node scripts/verify-capacitor.mjs` passed with Capacitor 8 plugins.
+- `git diff --check` passed.
+- APK/Gradle and Rust/Windows builds were not run locally: Java and Cargo/Rust are not installed in this sandbox. Physical-device checks remain release-candidate tasks.

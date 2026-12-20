@@ -1,5 +1,6 @@
 // This file is inserted into the existing bundle scope, where c is the JSX
 // runtime and V is React. It is intentionally plain JS, not JSX.
+
 const KharchaBackupPanel = () => {
   const fallback = {
     config: { enabled: false, interval: '24h', destination: 'auto', keep: 45 },
@@ -37,6 +38,11 @@ const KharchaBackupPanel = () => {
     className: 'kharcha-backup-panel',
     children: [
       c.jsx('div', { className: 'kharcha-backup-heading', children: 'Automatic backup' }),
+      c.jsx('div', {
+        className: 'kharcha-backup-warning',
+        role: 'note',
+        children: 'Backups are unencrypted JSON and contain financial data. The PIN does not encrypt them.',
+      }),
       c.jsxs('label', {
         className: 'kharcha-backup-check',
         children: [
@@ -111,6 +117,7 @@ const KharchaBackupPanel = () => {
           state.status || 'Automatic backup is off',
           state.destination ? ` · ${state.destination}` : '',
           last ? ` · Last: ${last}` : '',
+          state.partial ? ' · Some app-owned files were unavailable' : '',
           state.omittedHeavy ? ' · Heavy blobs omitted' : '',
         ],
       }),

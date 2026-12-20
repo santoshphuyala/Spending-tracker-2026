@@ -163,6 +163,7 @@ async function readAndroidAppFiles(omitHeavy) {
   const files = [];
   const errors = [];
   let omitted = false;
+  let truncated = false;
   let totalBytes = 0;
   const roots = [
     { directory: Directory.Data, path: '', prefix: 'data' },
@@ -171,7 +172,14 @@ async function readAndroidAppFiles(omitHeavy) {
   ];
 
   async function walk(root, relative, depth) {
-    if (depth > MAX_APP_FILE_DEPTH || files.length >= MAX_APP_FILES) return;
+    if (depth > MAX_APP_FILE_DEPTH) {
+      truncated = true;
+      return;
+    }
+    if (files.length >= MAX_APP_FILES) {
+      truncated = true;
+      return;
+    }
     let listing;
     try {
       listing = await Filesystem.readdir({ path: relative, directory: root.directory });
@@ -182,7 +190,10 @@ async function readAndroidAppFiles(omitHeavy) {
     const entries = [...(listing.files || [])].sort((left, right) =>
       String(left.name).localeCompare(String(right.name)));
     for (const entry of entries) {
-      if (files.length >= MAX_APP_FILES) break;
+      if (files.length >= MAX_APP_FILES) {
+        truncated = true;
+        break;
+      }
       const name = String(entry.name || '');
       if (!name || name === '.' || name === '..' || /[\\/\u0000-\u001f\u007f]/.test(name)) continue;
       const child = relative ? `${relative}/${name}` : name;
@@ -217,6 +228,7 @@ async function readAndroidAppFiles(omitHeavy) {
   }
 
   for (const root of roots) await walk(root, root.path, 0);
+  if (truncated) errors.push('app-owned file traversal limit reached; additional files were not included');
   return { available: true, files, omitted, errors };
 }
 
@@ -227,12 +239,16 @@ function isInternalAndroidFile(name) {
 
 async function readDesktopAppFiles(omitHeavy) {
   const result = await invoke('read_app_files', { omitHeavy });
-  const files = Array.isArray(result) ? result : [];
+  const files = Array.isArray(result) ? result : Array.isArray(result?.files) ? result.files : [];
+  const errors = Array.isArray(result?.errors) ? result.errors.filter((error) => typeof error === 'string') : [];
+  if (files.length >= MAX_APP_FILES && !errors.some((error) => error.includes('traversal limit'))) {
+    errors.push('app-owned file traversal limit may have been reached; additional files may be absent');
+  }
   return {
     available: true,
     files: files.map((file) => appFileRecord(file, file.data)),
     omitted: files.some((file) => file.omitted || file.data === null || file.data === undefined),
-    errors: [],
+    errors,
   };
 }
 

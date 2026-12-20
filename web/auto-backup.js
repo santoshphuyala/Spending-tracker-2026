@@ -8,6 +8,7 @@ import {
 export const CONFIG_KEY = 'kharcha_auto_backup_config_v1';
 export const LAST_FINGERPRINT_KEY = 'kharcha_auto_backup_last_fingerprint_v1';
 export const LAST_BACKUP_KEY = 'kharcha_auto_backup_last_at_v1';
+export const LAST_ATTEMPT_KEY = 'kharcha_auto_backup_last_attempt_at_v1';
 export const MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024;
 export const HEAVY_BLOB_BYTES = 4 * 1024 * 1024;
 export const DEVELOPER = 'Santosh Phuyal';
@@ -349,6 +350,24 @@ async function readIndexedDB(idb, context) {
   return { available: true, databases: result };
 }
 
+function sanitizeSnapshotLocalStorage(localValues) {
+  const sanitized = { ...localValues };
+  const settingsKey = 'kharcha_pro_set_v3';
+  if (!Object.hasOwn(sanitized, settingsKey)) return sanitized;
+  try {
+    const settings = JSON.parse(sanitized[settingsKey]);
+    if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
+      delete settings.passcode;
+      delete settings.passcodeEnabled;
+      sanitized[settingsKey] = JSON.stringify(settings);
+    }
+  } catch {
+    // Keep malformed raw storage as-is for recovery; it cannot contain a
+    // usable PIN/settings object and must not block the rest of the snapshot.
+  }
+  return sanitized;
+}
+
 function addCompatibilityFields(data, localValues) {
   for (const [storageKey, field] of Object.entries(COMPATIBILITY_KEYS)) {
     if (!Object.hasOwn(localValues, storageKey)) continue;
@@ -368,7 +387,7 @@ export async function createSnapshot({
   now = () => new Date(),
 } = {}) {
   const context = { omitHeavy, omitted: false };
-  const localValues = readLocalStorage(storage);
+  const localValues = sanitizeSnapshotLocalStorage(readLocalStorage(storage));
   const indexed = await readIndexedDB(indexedDB, context);
   let appFiles = { available: false, files: [], omitted: false, errors: [] };
   if (native && typeof native.readAppFiles === 'function') {
@@ -383,8 +402,13 @@ export async function createSnapshot({
       };
     }
   }
-  const fileList = Array.isArray(appFiles.files) ? appFiles.files : [];
-  if (appFiles.omitted || fileList.some((file) => file.omitted)) context.omitted = true;
+  const fileList = Array.isArray(appFiles?.files) ? appFiles.files : [];
+  const fileErrors = Array.isArray(appFiles?.errors) ? appFiles.errors : [];
+  const expectsAppFiles = Boolean(native?.capabilities?.desktop || native?.capabilities?.android);
+  const partialReasons = [];
+  if (expectsAppFiles && !appFiles?.available) partialReasons.push('app-owned files could not be enumerated');
+  if (fileErrors.length) partialReasons.push(`${fileErrors.length} app-owned file read error${fileErrors.length === 1 ? '' : 's'}`);
+  if (appFiles?.omitted || fileList.some((file) => file.omitted)) context.omitted = true;
   const data = {
     app: 'kharcha-pro-nepal',
     v: 2,
@@ -393,11 +417,13 @@ export async function createSnapshot({
     localStorage: localValues,
     indexedDB: indexed,
     files: {
-      available: Boolean(appFiles.available),
+      available: Boolean(appFiles?.available),
       files: fileList,
-      errors: Array.isArray(appFiles.errors) ? appFiles.errors : [],
+      errors: fileErrors,
     },
     omittedHeavyBlobs: context.omitted,
+    partialBackup: partialReasons.length > 0,
+    partialReasons,
   };
   addCompatibilityFields(data, localValues);
   const content = JSON.stringify({ ...data, at: now().toISOString() }, null, 2);
@@ -411,6 +437,8 @@ export async function createSnapshot({
     content,
     bytes: byteLength(content),
     omittedHeavy: context.omitted,
+    partial: partialReasons.length > 0,
+    partialReasons,
     omitHeavy,
     fingerprintInput: JSON.stringify({ ...data, localStorage: fingerprintLocalStorage }),
   };
@@ -427,9 +455,11 @@ export function createBackupManager(options = {}) {
   let config = normalizeConfig(readJSON(storage, CONFIG_KEY, DEFAULT_CONFIG), native);
   let lastFingerprint = readString(storage, LAST_FINGERPRINT_KEY);
   let lastBackupAt = readString(storage, LAST_BACKUP_KEY);
+  let lastAttemptAt = readString(storage, LAST_ATTEMPT_KEY);
   let destination = '';
   let status = config.enabled ? 'Automatic backup is enabled' : 'Automatic backup is off';
   let omittedHeavy = false;
+  let partial = false;
   let busy = false;
   let running = null;
   let timer = null;
@@ -452,16 +482,18 @@ export function createBackupManager(options = {}) {
       status,
       destination,
       lastBackupAt,
+      lastAttemptAt,
       omittedHeavy,
+      partial,
       busy,
       capabilities: { ...(native.capabilities || {}) },
     };
   }
 
   function persistConfig() {
-    if (!writeJSON(storage, CONFIG_KEY, config)) {
-      status = 'Backup settings changed for this session; localStorage is unavailable';
-    }
+    const saved = writeJSON(storage, CONFIG_KEY, config);
+    if (!saved) status = 'Backup settings changed for this session; localStorage is unavailable';
+    return saved;
   }
 
   async function refresh() {
@@ -483,8 +515,9 @@ export function createBackupManager(options = {}) {
     }
     if (!started || !config.enabled) return;
     const interval = INTERVALS[config.interval] || INTERVALS['24h'];
-    const previous = Number(lastBackupAt ? new Date(lastBackupAt).getTime() : 0) || 0;
-    const delay = previous ? Math.max(1000, previous + interval - Date.now()) : interval;
+    const scheduledFrom = lastAttemptAt || lastBackupAt;
+    const previous = Number(scheduledFrom ? new Date(scheduledFrom).getTime() : 0) || 0;
+    const delay = previous ? Math.max(1000, previous + interval - now().getTime()) : interval;
     timer = timers.setTimeout(() => {
       timer = null;
       runBackup();
@@ -493,7 +526,7 @@ export function createBackupManager(options = {}) {
 
   async function updateConfig(patch) {
     config = normalizeConfig({ ...config, ...patch }, native);
-    persistConfig();
+    const settingsSaved = persistConfig();
     let destinationError = false;
     try {
       if (config.destination === 'native' && native.capabilities?.desktop) {
@@ -507,7 +540,7 @@ export function createBackupManager(options = {}) {
       destinationError = true;
       status = `Unable to read backup destination: ${error.message || error}`;
     }
-    if (!destinationError) {
+    if (!destinationError && settingsSaved) {
       status = config.enabled ? 'Automatic backup enabled' : 'Automatic backup disabled';
     }
     schedule();
@@ -528,9 +561,11 @@ export function createBackupManager(options = {}) {
       const picked = await native.pickBackupDir();
       if (picked) {
         config = normalizeConfig({ ...config, destination: 'native' }, native);
-        persistConfig();
+        const settingsSaved = persistConfig();
         destination = picked;
-        status = `Backup folder: ${picked}`;
+        status = settingsSaved
+          ? `Backup folder: ${picked}`
+          : `Folder selected for this session but settings could not be saved: ${picked}`;
         schedule();
       } else {
         status = 'Folder selection cancelled';
@@ -554,9 +589,11 @@ export function createBackupManager(options = {}) {
     try {
       await native.clearBackupDir();
       config = normalizeConfig({ ...config, destination: 'downloads' }, native);
-      persistConfig();
+      const settingsSaved = persistConfig();
       destination = 'Browser download';
-      status = 'Desktop folder cleared; existing backups were not deleted';
+      status = settingsSaved
+        ? 'Desktop folder cleared; existing backups were not deleted'
+        : 'Desktop folder cleared; backup settings could not be saved to localStorage';
     } catch (error) {
       status = `Unable to clear folder: ${error.message || error}`;
     } finally {
@@ -569,6 +606,8 @@ export function createBackupManager(options = {}) {
 
   async function performBackup(manual) {
     if (!manual && !config.enabled) return { written: false, reason: 'disabled' };
+    lastAttemptAt = now().toISOString();
+    try { storage?.setItem?.(LAST_ATTEMPT_KEY, lastAttemptAt); } catch { /* Backups still proceed if bookkeeping is full. */ }
     let selectedDestination = config.destination;
     if (selectedDestination === 'native') {
       if (!native.capabilities?.desktop) {
@@ -594,6 +633,7 @@ export function createBackupManager(options = {}) {
     busy = true;
     status = manual ? 'Creating backup…' : 'Automatic backup running…';
     omittedHeavy = false;
+    partial = false;
     emit();
     try {
       let snapshot = await snapshotFactory({ storage, indexedDB: idb, native, now });
@@ -603,10 +643,12 @@ export function createBackupManager(options = {}) {
       if (snapshot.bytes > MAX_SNAPSHOT_BYTES) {
         throw new Error('Snapshot exceeds 32 MB even after omitting heavy blobs');
       }
+      partial = Boolean(snapshot.partial);
+      omittedHeavy = Boolean(snapshot.omittedHeavy);
       const fingerprintValue = await fingerprint(`${selectedDestination}\n${snapshot.fingerprintInput}`);
       if (!manual && fingerprintValue === lastFingerprint && lastBackupAt) {
-        status = 'No data changes since the last backup';
-        return { written: false, reason: 'unchanged', fingerprint: fingerprintValue };
+        status = `No data changes since the last backup${partial ? ' (some app-owned files remain unavailable)' : ''}`;
+        return { written: false, reason: 'unchanged', fingerprint: fingerprintValue, partial };
       }
 
       const filename = backupFilename(now());
@@ -621,16 +663,16 @@ export function createBackupManager(options = {}) {
       } catch {
         // The backup was written; a later run may simply write once more.
       }
-      omittedHeavy = snapshot.omittedHeavy;
-      status = `Backup saved: ${filename}${omittedHeavy ? ' (heavy blobs omitted)' : ''}`;
-      return { written: true, filename, fingerprint: fingerprintValue, omittedHeavy };
+      omittedHeavy = Boolean(snapshot.omittedHeavy);
+      partial = Boolean(snapshot.partial);
+      status = `Backup saved: ${filename}${partial ? ' (partial: some app-owned files were unavailable)' : ''}${omittedHeavy ? ' (heavy blobs omitted)' : ''}`;
+      return { written: true, filename, fingerprint: fingerprintValue, omittedHeavy, partial };
     } catch (error) {
       status = `Backup failed: ${error.message || error}`;
       return { written: false, error: error.message || String(error) };
     } finally {
       busy = false;
       emit();
-      schedule();
     }
   }
 
@@ -645,6 +687,7 @@ export function createBackupManager(options = {}) {
       })
       .finally(() => {
         running = null;
+        schedule();
       });
     return running;
   }
@@ -659,8 +702,11 @@ export function createBackupManager(options = {}) {
     started = true;
     refresh().then(() => {
       schedule();
-      if (config.enabled && lastBackupAt) {
-        const overdue = Date.now() - new Date(lastBackupAt).getTime() >= INTERVALS[config.interval];
+      const previousAttempt = lastAttemptAt || lastBackupAt;
+      if (config.enabled && previousAttempt) {
+        const previousTime = new Date(previousAttempt).getTime();
+        const overdue = Number.isFinite(previousTime) &&
+          now().getTime() - previousTime >= INTERVALS[config.interval];
         if (overdue) runBackup();
       }
     }).catch((error) => {

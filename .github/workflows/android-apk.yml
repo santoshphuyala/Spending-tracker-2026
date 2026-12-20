@@ -12,6 +12,17 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,17 +39,21 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Set up Java 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Install JavaScript dependencies
         run: npm ci
-      - name: Build all-in-one HTML
-        run: npm run build
-      - name: Run tests
-        run: npm test
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+      - name: Build and verify the web app
+        run: npm run check
       - name: Sync Capacitor Android plugins
         run: npx cap sync android
       - name: Verify Capacitor plugin manifest

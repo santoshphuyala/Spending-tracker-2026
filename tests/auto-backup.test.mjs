@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   CONFIG_KEY,
+  LAST_ATTEMPT_KEY,
   LAST_FINGERPRINT_KEY,
   MAX_SNAPSHOT_BYTES,
   backupFilename,
@@ -88,6 +89,20 @@ test('snapshots include raw storage and restore-compatible fields without self-n
   assert.equal(second.data.localStorage[LAST_FINGERPRINT_KEY], 'bookkeeping');
 });
 
+test('snapshots never export the local UI-lock PIN or its enabled flag', async () => {
+  const storage = new MemoryStorage({
+    kharcha_pro_set_v3: JSON.stringify({ language: 'ne', passcode: '1234', passcodeEnabled: true }),
+  });
+  const snapshot = await createSnapshot({ storage, indexedDB: null });
+  const settings = JSON.parse(snapshot.data.localStorage.kharcha_pro_set_v3);
+  assert.equal(settings.language, 'ne');
+  assert.equal(Object.hasOwn(settings, 'passcode'), false);
+  assert.equal(Object.hasOwn(settings, 'passcodeEnabled'), false);
+  assert.equal(Object.hasOwn(snapshot.data, 'settings'), true);
+  assert.equal(Object.hasOwn(snapshot.data.settings, 'passcode'), false);
+  assert.equal(Object.hasOwn(snapshot.data.settings, 'passcodeEnabled'), false);
+});
+
 test('IndexedDB records and blobs are included in snapshots', async () => {
   const request = (result) => {
     const value = { result };
@@ -144,6 +159,32 @@ test('snapshots include app-owned files and omit their payloads when requested',
   assert.equal(second.omittedHeavy, true);
 });
 
+test('snapshots mark native app-file failures as partial instead of implying completeness', async () => {
+  const native = {
+    capabilities: { desktop: true, android: false, browser: false },
+    readAppFiles: async () => ({ available: false, files: [], errors: ['read denied'] }),
+  };
+  const snapshot = await createSnapshot({ storage: null, indexedDB: null, native });
+  assert.equal(snapshot.partial, true);
+  assert.match(snapshot.partialReasons.join(' '), /could not be enumerated/);
+  assert.equal(snapshot.data.files.errors[0], 'read denied');
+
+  const manager = createBackupManager({
+    native: fakeNative({ capabilities: native.capabilities }),
+    storage: new MemoryStorage(),
+    indexedDB: null,
+    now: () => new Date('2026-12-20T03:00:00.000Z'),
+    timers: { setTimeout: () => 1, clearTimeout: () => {} },
+    snapshotFactory: async () => snapshot,
+  });
+  await manager.updateConfig({ destination: 'downloads' });
+  const result = await manager.runBackup({ manual: true });
+  assert.equal(result.written, true);
+  assert.equal(result.partial, true);
+  assert.equal(manager.getState().partial, true);
+  assert.match(manager.getState().status, /partial/);
+});
+
 test('automatic backups skip unchanged data but manual backups still write', async () => {
   const storage = new MemoryStorage({ kharcha_pro_tx_v3: '[]' });
   const native = fakeNative();
@@ -192,6 +233,65 @@ test('oversized snapshots retry once without heavy blobs', async () => {
   assert.equal(result.written, true);
   assert.equal(result.omittedHeavy, true);
   assert.equal(native.writes[0].content, 'small');
+});
+
+test('scheduler backs off after unchanged, failed, and missing-destination attempts', async () => {
+  const oneHour = 60 * 60 * 1000;
+  const makeCase = (native, destination = 'downloads') => {
+    let time = new Date('2026-12-20T03:00:00.000Z').getTime();
+    const delays = [];
+    const storage = new MemoryStorage();
+    const manager = createBackupManager({
+      native,
+      storage,
+      indexedDB: null,
+      now: () => new Date(time),
+      timers: {
+        setTimeout: (_callback, delay) => { delays.push(delay); return delays.length; },
+        clearTimeout: () => {},
+      },
+    });
+    return { manager, storage, delays, setTime: (value) => { time = value; }, destination };
+  };
+
+  const unchangedNative = fakeNative();
+  const unchanged = makeCase(unchangedNative);
+  await unchanged.manager.updateConfig({ enabled: true, interval: '1h', destination: unchanged.destination });
+  assert.equal((await unchanged.manager.runBackup({ manual: true })).written, true);
+  unchanged.manager.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await unchanged.manager.runBackup()).reason, 'unchanged');
+  assert.equal(unchanged.delays.at(-1), oneHour);
+
+  const failing = makeCase(fakeNative({ writeBackup: async () => { throw new Error('disk full'); } }));
+  await failing.manager.updateConfig({ enabled: true, interval: '1h', destination: 'downloads' });
+  failing.manager.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match((await failing.manager.runBackup()).error, /disk full/);
+  assert.equal(failing.delays.at(-1), oneHour);
+  assert.equal(failing.storage.getItem(LAST_ATTEMPT_KEY), '2026-12-20T03:00:00.000Z');
+
+  const missing = makeCase(fakeNative({
+    capabilities: { desktop: true, android: false, browser: false },
+    getBackupDir: async () => null,
+  }), 'native');
+  await missing.manager.updateConfig({ enabled: true, interval: '1h', destination: 'native' });
+  missing.manager.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await missing.manager.runBackup()).reason, 'destination');
+  assert.equal(missing.delays.at(-1), oneHour);
+  assert.equal(missing.manager.getState().busy, false);
+});
+
+test('backup settings persistence failure remains visible in the status', async () => {
+  const storage = new MemoryStorage();
+  storage.setItem = (key, value) => {
+    if (key === CONFIG_KEY) throw new Error('quota exceeded');
+    storage.values.set(key, String(value));
+  };
+  const manager = managerFor(fakeNative(), storage);
+  await manager.updateConfig({ enabled: true, interval: '6h', destination: 'downloads' });
+  assert.match(manager.getState().status, /localStorage is unavailable/);
 });
 
 test('settings are persisted in localStorage', async () => {

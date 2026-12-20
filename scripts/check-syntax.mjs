@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 const files = [
   'web/native-bridge.js',
   'web/auto-backup.js',
+  'web/arithmetic.js',
+  'web/import-validation.js',
   'web/frontend.js',
   'web/react-components.js',
   'scripts/build-html.mjs',
