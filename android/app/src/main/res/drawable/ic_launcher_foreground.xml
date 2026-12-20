@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Original Kharcha Tracker card artwork, inset for the adaptive-icon safe zone. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,30h50a5,5 0 0 1,5 5v38a5,5 0 0 1,-5 5H29a5,5 0 0 1,-5 -5V35a5,5 0 0 1,5 -5z" />
+    <path
+        android:fillColor="#D1FAE5"
+        android:pathData="M29,30h50a5,5 0 0 1,5 5v9H24v-9a5,5 0 0 1,5 -5z" />
+    <path
+        android:fillColor="#0B7A5A"
+        android:pathData="M34,50h24v4H34zM34,60h18v4H34z" />
+    <path
+        android:fillColor="#0B7A5A"
+        android:pathData="M65,52h13a10,10 0 0 1,10 10v6a10,10 0 0 1,-10 10H65a12,12 0 0 1,0 -24z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,62a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+</vector>

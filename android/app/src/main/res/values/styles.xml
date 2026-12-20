@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.KharchaTracker" parent="android:style/Theme.Material.Light.NoActionBar">
+    <!-- BridgeActivity extends AppCompatActivity; a platform-only theme can
+         crash during AppCompat's onCreate before Capacitor finishes loading. -->
+    <style name="Theme.KharchaTracker" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">@color/primary</item>
+        <item name="colorAccent">@color/primary</item>
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/primary_dark</item>
         <item name="android:navigationBarColor">@color/background</item>
