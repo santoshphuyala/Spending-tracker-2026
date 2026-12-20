@@ -78,6 +78,18 @@ jobs:
       - name: Assemble native debug APK
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK launcher metadata
+        working-directory: android
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          aapt="$sdk_root/build-tools/36.0.0/aapt"
+          test -x "$aapt"
+          badging="$("$aapt" dump badging "$apk")"
+          printf '%s\n' "$badging" | grep -E "^(application-icon-[0-9]+:|launchable-activity:)"
+          grep -Eq "^application-icon-[0-9]+:" <<<"$badging"
+          grep -Eq "^launchable-activity: name='com\\.kharchatracker\\.app" <<<"$badging"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7.0.2
         with:
