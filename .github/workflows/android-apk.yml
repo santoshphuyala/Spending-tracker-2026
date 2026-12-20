@@ -1,8 +1,14 @@
-name: Build native APK
+name: Build Kharcha Android APK
 
 on:
   push:
   workflow_dispatch:
+    inputs:
+      publish_branch:
+        description: Publish the APK to this branch for API download fallback
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -21,22 +27,22 @@ jobs:
       - name: Assemble native debug APK
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
-      - name: Publish APK for branch download
-        if: github.event_name == 'workflow_dispatch'
+      - name: Publish APK for branch download fallback
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_branch == true
         working-directory: android
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ../Pocketwise-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../Kharcha-Tracker-debug.apk
           cd ..
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f Pocketwise-debug.apk
+          git add -f Kharcha-Tracker-debug.apk
           if ! git diff --cached --quiet; then
-            git commit -m "Add built native APK"
+            git commit -m "Add Kharcha Tracker debug APK"
           fi
           git push origin "HEAD:${GITHUB_REF#refs/heads/}"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pocketwise-native-apk
+          name: kharcha-native-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

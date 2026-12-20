@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'Pocketwise'
+rootProject.name = 'KharchaTracker'
 include ':app'

@@ -1,1 +1,1 @@
-# Pocketwise uses platform Android APIs and does not require custom keep rules.
+# The app uses platform WebView APIs and no custom keep rules.

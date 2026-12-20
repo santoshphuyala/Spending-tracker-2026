@@ -1,48 +1,34 @@
-# Pocketwise
+# Kharcha Tracker
 
-Pocketwise is an original, clean-room personal finance project. It does not copy the code, artwork, branding, or APK of another application.
+The uploaded `Kharcha_Tracker.html` has been reviewed and normalized as `index.html`. The same reviewed file is bundled into the native Android app.
 
-## Native Android app
+## Review changes
 
-The native project is in [`android/`](android/). It uses plain Java and platform Android widgets, with no app-library dependencies.
+- Fixed **Erase all** so it clears transactions instead of restoring demo data.
+- Restored viewport zoom for accessibility.
+- Converted the bundled module script to a classic end-of-body script for broader WebView compatibility.
+- Added native Android hooks for JSON/CSV export and clipboard copying.
+- Added an offline WebView wrapper with JSON file-picker support.
 
-### Features
+See [REVIEW.md](REVIEW.md) for the full review and remaining recommendations.
 
-- Dashboard with balance, monthly income, expenses, and cash-flow summaries
-- Add, edit, search, filter, and delete income and expense transactions
-- Recurring transaction templates with automatic due-date generation
-- Category budgets with progress and remaining amounts
-- Monthly reports and native report sharing
-- Local JSON persistence through `SharedPreferences`
-- Demo data reset, data clearing, currency selection, and an original launcher icon
+## Web
 
-### Build locally
+Open `index.html` in a modern browser, or serve the repository with any static HTTP server. The app is self-contained and does not require a build step.
 
-Install JDK 17 and Android SDK 35, then run:
+## Android
+
+The native project is in `android/`. It uses plain Java and platform WebView APIs, with no app-library dependencies.
 
 ```bash
 cd android
 ./gradlew :app:assembleDebug
 ```
 
-The debug APK is generated at:
+The debug APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-```text
-android/app/build/outputs/apk/debug/app-debug.apk
-```
+On Android 10 and newer, exports are saved to `Downloads/KharchaTracker`. On older supported versions, they are saved in the app's external files directory.
 
-You can also open the `android/` directory in Android Studio.
+## GitHub Actions
 
-### Build with GitHub Actions
-
-The workflow at [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) assembles the debug APK on pushes and manual workflow dispatches. The resulting artifact is named `pocketwise-native-apk`.
-
-## Web baseline
-
-The repository also contains a dependency-free web version of the clean-room tracker.
-
-```bash
-npm run dev
-```
-
-Open `http://localhost:3000`. The web app keeps its data in browser `localStorage`; use its Settings page to export a JSON backup.
+[`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml) builds the APK and uploads the `kharcha-native-apk` artifact. A manual dispatch can optionally publish the APK to the current branch as a download fallback when artifact storage is unreachable from a restricted network.

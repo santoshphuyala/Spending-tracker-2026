@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#635BDF</color>
-    <color name="primary_dark">#5048C7</color>
-    <color name="background">#F5F7FB</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="text">#18233B</color>
-    <color name="muted">#7A869C</color>
-    <color name="border">#E7EBF2</color>
-    <color name="green">#13866F</color>
-    <color name="red">#D45B68</color>
-    <color name="amber">#B7791F</color>
-    <color name="white">#FFFFFF</color>
+    <color name="primary">#0B7A5A</color>
+    <color name="primary_dark">#075E46</color>
+    <color name="background">#F1F5F9</color>
 </resources>

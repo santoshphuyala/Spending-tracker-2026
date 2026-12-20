@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.pocketwise.tracker'
+    namespace 'com.kharchatracker.app'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.pocketwise.tracker'
+        applicationId 'com.kharchatracker.app'
         minSdk 26
         targetSdk 35
         versionCode 1
