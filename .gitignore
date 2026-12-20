@@ -1,6 +1,14 @@
+node_modules/
+dist/
+build/
 android/.gradle/
 android/build/
 android/app/build/
+android/app/src/main/assets/public/
 android/local.properties
+src-tauri/target/
+src-tauri/gen/
 *.apk
+*.exe
+*.msi
 .DS_Store

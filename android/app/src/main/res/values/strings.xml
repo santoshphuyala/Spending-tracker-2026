@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kharcha Tracker</string>
+    <string name="developer">Developer: Santosh Phuyal</string>
+    <string name="copyright">Copyright © 2026 Santosh Phuyal. All rights reserved.</string>
 </resources>

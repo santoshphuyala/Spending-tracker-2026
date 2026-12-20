@@ -1,0 +1,22 @@
+[package]
+name = "kharcha-tracker"
+version = "1.0.0"
+description = "Offline Kharcha Tracker desktop application"
+authors = ["Santosh Phuyal"]
+copyright = "Copyright © 2026 Santosh Phuyal. All rights reserved."
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+rfd = "0.17.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

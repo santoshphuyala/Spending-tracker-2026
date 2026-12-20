@@ -26,3 +26,5 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+apply from: 'capacitor.build.gradle'

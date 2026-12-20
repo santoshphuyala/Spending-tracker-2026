@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.KharchaTracker">
+        android:theme="@style/Theme.KharchaTracker"
+        android:usesCleartextTraffic="false">
+        <meta-data
+            android:name="developer"
+            android:value="Santosh Phuyal" />
+        <meta-data
+            android:name="copyright"
+            android:value="Copyright © 2026 Santosh Phuyal. All rights reserved." />
         <activity
             android:name=".MainActivity"
             android:exported="true">
