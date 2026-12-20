@@ -1,0 +1,28 @@
+.kharcha-backup-panel {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #a7f3d0;
+  border-radius: 16px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.kharcha-backup-panel * { box-sizing: border-box; }
+.dark .kharcha-backup-panel { background: #052e2b; border-color: #065f46; color: #d1fae5; }
+.kharcha-backup-heading { font-size: 14px; font-weight: 800; margin-bottom: 10px; }
+.kharcha-backup-check { display: flex; align-items: center; gap: 7px; font-weight: 700; margin-bottom: 10px; }
+.kharcha-backup-check input { width: 17px; height: 17px; accent-color: #059669; }
+.kharcha-backup-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-weight: 600; }
+.kharcha-backup-field select { max-width: 58%; padding: 7px 8px; border: 1px solid #a7f3d0; border-radius: 9px; background: #fff; color: #064e3b; font: inherit; }
+.dark .kharcha-backup-field select { background: #064e3b; border-color: #047857; color: #ecfdf5; }
+.kharcha-backup-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.kharcha-backup-actions button { flex: 1 1 30%; min-width: 90px; padding: 8px 7px; border: 1px solid #a7f3d0; border-radius: 9px; background: #fff; color: #065f46; font: inherit; font-weight: 700; cursor: pointer; }
+.kharcha-backup-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.kharcha-backup-actions .kharcha-backup-primary { background: #059669; border-color: #059669; color: #fff; }
+.kharcha-backup-status { margin-top: 11px; overflow-wrap: anywhere; color: #047857; }
+.dark .kharcha-backup-status { color: #a7f3d0; }
+.kharcha-backup-error { margin-top: 7px; color: #be123c; overflow-wrap: anywhere; }
+.kharcha-backup-credit { margin-top: 9px; font-size: 10px; opacity: .75; }
+.kharcha-attribution { padding: 8px 12px 14px; text-align: center; color: #64748b; font-size: 10px; line-height: 1.4; }
+.dark .kharcha-attribution { color: #94a3b8; }
