@@ -19,7 +19,7 @@
 - **Original React source:** the repository only contains the supplied minified application bundle. Marker-based integration reduces build fragility, but recovering and modularizing the original source and source maps requires the upstream source; it is not present in this checkout.
 - **Bikram Sambat accuracy:** the app labels 2100–2199 as unverified projections. Replacing those values or certifying conversion accuracy requires an authoritative calendar dataset and review; do not rely on the future-year projections for financial reporting.
 - **Physical-device validation:** Android filesystem permissions, WebView background behavior, Windows folder-picker/OneDrive behavior, and printing need the manual acceptance checklist on supported devices. CI only compiles the native artifacts and runs mocks.
-- **Cargo lockfile:** the Windows workflow now pins Rust 1.88.0, but this sandbox has no Cargo/Rust toolchain, so a `src-tauri/Cargo.lock` could not be generated and validated here. Generate and commit it from a Rust-enabled environment before treating native Rust dependency resolution as fully reproducible.
+- **Cargo lockfile:** the Windows workflow now pins Rust 1.100.1, but this sandbox has no Cargo/Rust toolchain, so a `src-tauri/Cargo.lock` could not be generated and validated here. Generate and commit it from a Rust-enabled environment before treating native Rust dependency resolution as fully reproducible.
 
 ## Validation
 

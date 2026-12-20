@@ -38,7 +38,7 @@ Open `index.html` in a modern browser, or serve the repository with any static H
 
 ## Development and tests
 
-Use Node.js 22 or newer. Native builds also need JDK 21 and Android SDK 36 (Android), or the pinned Rust 1.88.0 toolchain and Tauri build prerequisites (Windows).
+Use Node.js 22 or newer. Native builds also need JDK 21 and Android SDK 36 (Android), or the pinned Rust 1.100.1 toolchain and Tauri build prerequisites (Windows).
 
 ```bash
 npm ci
