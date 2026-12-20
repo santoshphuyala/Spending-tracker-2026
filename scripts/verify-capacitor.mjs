@@ -12,4 +12,14 @@ const packages = new Set(entries.map((entry) => entry.pkg).filter(Boolean));
 for (const required of ['@capacitor/filesystem', '@capacitor/clipboard']) {
   if (!packages.has(required)) throw new Error(`${required} is missing from ${pluginPath}`);
 }
-console.log(`Capacitor plugins verified: ${[...packages].sort().join(', ')}`);
+
+// `cap sync` regenerates capacitor.build.gradle, so core must live in app/build.gradle.
+const appGradle = await readFile('android/app/build.gradle', 'utf8');
+if (!appGradle.includes("implementation project(':capacitor-android')")) {
+  throw new Error('Capacitor core is missing from android/app/build.gradle');
+}
+const settingsGradle = await readFile('android/capacitor.settings.gradle', 'utf8');
+if (!settingsGradle.includes("include ':capacitor-android'")) {
+  throw new Error('Capacitor core project is missing from android/capacitor.settings.gradle');
+}
+console.log(`Capacitor plugins and core verified: ${[...packages].sort().join(', ')}`);

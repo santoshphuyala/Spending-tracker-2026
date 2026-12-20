@@ -2,6 +2,16 @@ name: Build Kharcha Android APK
 
 on:
   push:
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 permissions:

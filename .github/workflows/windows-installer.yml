@@ -2,6 +2,16 @@ name: Build Kharcha Windows installer
 
 on:
   push:
+    paths:
+      - 'src-tauri/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/windows-installer.yml'
   workflow_dispatch:
 
 permissions:
