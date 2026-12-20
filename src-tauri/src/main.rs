@@ -2,7 +2,7 @@
 
 mod backup;
 
-use backup::{backup_dir, clear_backup_dir, pick_backup_dir, write_backup};
+use backup::{backup_dir, clear_backup_dir, pick_backup_dir, read_app_files, write_backup};
 
 fn main() {
     tauri::Builder::default()
@@ -10,7 +10,8 @@ fn main() {
             backup_dir,
             pick_backup_dir,
             clear_backup_dir,
-            write_backup
+            write_backup,
+            read_app_files
         ])
         .run(tauri::generate_context!())
         .expect("error while running Kharcha Tracker");

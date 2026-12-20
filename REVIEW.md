@@ -20,7 +20,7 @@ Earlier fixes retained in this branch:
 
 ## Automatic backup review
 
-The optional scheduler snapshots localStorage and IndexedDB, uses native desktop/Android destinations, and downloads in a plain browser. It does not use OAuth or cloud API keys. Desktop sync-folder cloud uploading is performed by the user's chosen desktop cloud client, not by this app.
+The optional scheduler snapshots localStorage, IndexedDB (including blobs), and app-owned files, uses native desktop/Android destinations, and downloads in a plain browser. It does not use OAuth or cloud API keys. Desktop sync-folder cloud uploading is performed by the user's chosen desktop cloud client, not by this app. File enumeration is restricted to Tauri app data/config directories and fixed Android app-owned folders; it never scans the whole device or accepts a page-supplied path.
 
 The Rust commands accept no destination path from JavaScript. Automatic filenames are strictly validated, and a private manifest ensures pruning only touches files written as automatic backups. Android uses a corresponding local manifest for retention. Browser downloads cannot be pruned by a browser and are left to the user.
 
@@ -36,7 +36,7 @@ The Rust commands accept no destination path from JavaScript. Automatic filename
 ## Validation performed locally
 
 - JavaScript syntax checks passed for the new shared modules and build scripts.
-- Nine Node tests passed: configuration, filenames, localStorage/IndexedDB snapshots, blob handling, unchanged-data skipping, manual backups, oversized-snapshot retry, settings persistence, the all-in-one HTML smoke test, and mocked Tauri IPC commands.
+- Ten Node tests passed: configuration, filenames, localStorage/IndexedDB/app-file snapshots, blob and heavy-file handling, unchanged-data skipping, manual backups, oversized-snapshot retry, settings persistence, the all-in-one HTML smoke test, and mocked Tauri IPC commands.
 - The generated all-in-one HTML passed jsdom render smoke tests in browser and mocked Tauri runtimes, exposing the More-screen backup panel and attribution footer without JavaScript errors.
 - `npx cap sync android` completed and `capacitor.plugins.json` contains both Filesystem and Clipboard plugins.
 - Android compilation and Windows NSIS compilation are delegated to the GitHub Actions workflows because this sandbox has no Java or Rust toolchain.

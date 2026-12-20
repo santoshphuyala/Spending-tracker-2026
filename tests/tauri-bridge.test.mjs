@@ -25,6 +25,9 @@ test('Tauri runtime exposes the native backup commands through IPC', async () =>
           calls.push({ command, args });
           if (command === 'backup_dir') return 'C:\\KharchaBackups';
           if (command === 'pick_backup_dir') return 'D:\\Sync\\Kharcha';
+          if (command === 'read_app_files') return [{
+            path: 'data/note.txt', size: 5, mtime: 123, data: 'aGVsbG8=', omitted: false,
+          }];
           return 'ok';
         },
         transformCallback: () => 1,
@@ -40,10 +43,15 @@ test('Tauri runtime exposes the native backup commands through IPC', async () =>
     const filename = 'kharcha-auto-2026-12-20T03-27-47-123Z.json';
     await window.KharchaNative.writeBackup(filename, '{"ok":true}', 45);
     await window.KharchaNative.pickBackupDir();
+    const appFiles = await window.KharchaNative.readAppFiles();
+    assert.equal(appFiles.files[0].path, 'data/note.txt');
+    assert.equal(appFiles.files[0].data, 'aGVsbG8=');
     const write = calls.find((call) => call.command === 'write_backup');
     assert.deepEqual(JSON.parse(JSON.stringify(write.args)), { filename, content: '{"ok":true}', keep: 45 });
     assert.ok(calls.some((call) => call.command === 'pick_backup_dir'));
     assert.ok(calls.some((call) => call.command === 'backup_dir'));
+    const read = calls.find((call) => call.command === 'read_app_files');
+    assert.deepEqual(JSON.parse(JSON.stringify(read.args)), { omitHeavy: false });
     assert.deepEqual(errors, []);
   } finally {
     dom.window.close();

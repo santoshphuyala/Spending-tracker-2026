@@ -61,6 +61,7 @@ test('configuration defaults and limits match each runtime', () => {
     destination: 'downloads',
     keep: 60,
   });
+  assert.equal(normalizeConfig({ keep: 1 }, { capabilities: {} }).keep, 30);
 });
 
 test('automatic filenames are timestamped and match the native validator', () => {
@@ -115,6 +116,32 @@ test('IndexedDB records and blobs are included in snapshots', async () => {
   const omitted = await createSnapshot({ storage: null, indexedDB: idb, omitHeavy: true });
   assert.equal(omitted.data.indexedDB.databases.kharcha.tx[0].value.blob.omitted, true);
   assert.equal(omitted.omittedHeavy, true);
+});
+
+test('snapshots include app-owned files and omit their payloads when requested', async () => {
+  const native = {
+    readAppFiles: async ({ omitHeavy }) => ({
+      available: true,
+      omitted: omitHeavy,
+      errors: [],
+      files: [{
+        __kharchaType: 'File',
+        path: 'data/nested/note.txt',
+        size: 5,
+        mtime: 123,
+        ...(omitHeavy ? { omitted: true } : { encoding: 'base64', data: 'aGVsbG8=' }),
+      }],
+    }),
+  };
+  const first = await createSnapshot({ storage: null, indexedDB: null, native });
+  assert.equal(first.data.files.available, true);
+  assert.equal(first.data.files.files[0].path, 'data/nested/note.txt');
+  assert.equal(first.data.files.files[0].data, 'aGVsbG8=');
+  assert.equal(first.omittedHeavy, false);
+  const second = await createSnapshot({ storage: null, indexedDB: null, native, omitHeavy: true });
+  assert.equal(second.data.files.files[0].omitted, true);
+  assert.equal(second.data.files.files[0].data, undefined);
+  assert.equal(second.omittedHeavy, true);
 });
 
 test('automatic backups skip unchanged data but manual backups still write', async () => {

@@ -363,12 +363,28 @@ function addCompatibilityFields(data, localValues) {
 export async function createSnapshot({
   storage = defaultStorage(),
   indexedDB = defaultIndexedDB(),
+  native = nativeBridge,
   omitHeavy = false,
   now = () => new Date(),
 } = {}) {
   const context = { omitHeavy, omitted: false };
   const localValues = readLocalStorage(storage);
   const indexed = await readIndexedDB(indexedDB, context);
+  let appFiles = { available: false, files: [], omitted: false, errors: [] };
+  if (native && typeof native.readAppFiles === 'function') {
+    try {
+      appFiles = await native.readAppFiles({ omitHeavy: context.omitHeavy });
+    } catch (error) {
+      appFiles = {
+        available: false,
+        files: [],
+        omitted: false,
+        errors: [error.message || String(error)],
+      };
+    }
+  }
+  const fileList = Array.isArray(appFiles.files) ? appFiles.files : [];
+  if (appFiles.omitted || fileList.some((file) => file.omitted)) context.omitted = true;
   const data = {
     app: 'kharcha-pro-nepal',
     v: 2,
@@ -376,6 +392,11 @@ export async function createSnapshot({
     copyright: COPYRIGHT,
     localStorage: localValues,
     indexedDB: indexed,
+    files: {
+      available: Boolean(appFiles.available),
+      files: fileList,
+      errors: Array.isArray(appFiles.errors) ? appFiles.errors : [],
+    },
     omittedHeavyBlobs: context.omitted,
   };
   addCompatibilityFields(data, localValues);
@@ -575,9 +596,9 @@ export function createBackupManager(options = {}) {
     omittedHeavy = false;
     emit();
     try {
-      let snapshot = await snapshotFactory({ storage, indexedDB: idb, now });
+      let snapshot = await snapshotFactory({ storage, indexedDB: idb, native, now });
       if (snapshot.bytes > MAX_SNAPSHOT_BYTES && !snapshot.omitHeavy) {
-        snapshot = await snapshotFactory({ storage, indexedDB: idb, omitHeavy: true, now });
+        snapshot = await snapshotFactory({ storage, indexedDB: idb, native, omitHeavy: true, now });
       }
       if (snapshot.bytes > MAX_SNAPSHOT_BYTES) {
         throw new Error('Snapshot exceeds 32 MB even after omitting heavy blobs');

@@ -132,6 +132,110 @@ async function pruneAndroidBackups(keep) {
   writeAndroidManifest(tracked);
 }
 
+const APP_FILE_HEAVY_BYTES = 4 * 1024 * 1024;
+const APP_FILE_TOTAL_BYTES = 32 * 1024 * 1024;
+const MAX_APP_FILES = 500;
+const MAX_APP_FILE_DEPTH = 8;
+
+function missingDirectory(error) {
+  return /not found|does not exist|enoent|directory not found/i.test(String(error));
+}
+
+function appFileRecord(file, data) {
+  const record = {
+    __kharchaType: 'File',
+    path: file.path,
+    size: Number(file.size) || 0,
+  };
+  if (Number.isFinite(Number(file.mtime)) && Number(file.mtime) > 0) {
+    record.mtime = Number(file.mtime);
+  }
+  if (file.omitted || data === undefined || data === null) {
+    record.omitted = true;
+  } else {
+    record.encoding = 'base64';
+    record.data = data;
+  }
+  return record;
+}
+
+async function readAndroidAppFiles(omitHeavy) {
+  const files = [];
+  const errors = [];
+  let omitted = false;
+  let totalBytes = 0;
+  const roots = [
+    { directory: Directory.Data, path: '', prefix: 'data' },
+    { directory: Directory.External, path: '', prefix: 'external' },
+    { directory: Directory.Documents, path: 'KharchaTracker', prefix: 'documents/KharchaTracker' },
+  ];
+
+  async function walk(root, relative, depth) {
+    if (depth > MAX_APP_FILE_DEPTH || files.length >= MAX_APP_FILES) return;
+    let listing;
+    try {
+      listing = await Filesystem.readdir({ path: relative, directory: root.directory });
+    } catch (error) {
+      if (!missingDirectory(error)) errors.push(`${root.prefix}: ${error.message || error}`);
+      return;
+    }
+    const entries = [...(listing.files || [])].sort((left, right) =>
+      String(left.name).localeCompare(String(right.name)));
+    for (const entry of entries) {
+      if (files.length >= MAX_APP_FILES) break;
+      const name = String(entry.name || '');
+      if (!name || name === '.' || name === '..' || /[\\/\u0000-\u001f\u007f]/.test(name)) continue;
+      const child = relative ? `${relative}/${name}` : name;
+      if (entry.type === 'directory') {
+        await walk(root, child, depth + 1);
+        continue;
+      }
+      if (entry.type !== 'file' || isInternalAndroidFile(name)) continue;
+      const size = Number(entry.size) || 0;
+      let shouldOmit = omitHeavy || size > APP_FILE_HEAVY_BYTES ||
+        size > APP_FILE_TOTAL_BYTES - totalBytes;
+      let data;
+      if (!shouldOmit) {
+        try {
+          const result = await Filesystem.readFile({ path: child, directory: root.directory });
+          data = typeof result.data === 'string' ? result.data : undefined;
+          if (data === undefined) shouldOmit = true;
+          else totalBytes += size;
+        } catch (error) {
+          errors.push(`${root.prefix}/${child}: ${error.message || error}`);
+          shouldOmit = true;
+        }
+      }
+      omitted ||= shouldOmit;
+      files.push(appFileRecord({
+        path: `${root.prefix}/${child}`,
+        size,
+        mtime: entry.mtime,
+        omitted: shouldOmit,
+      }, data));
+    }
+  }
+
+  for (const root of roots) await walk(root, root.path, 0);
+  return { available: true, files, omitted, errors };
+}
+
+function isInternalAndroidFile(name) {
+  return name === 'backup-destination.txt' || name === 'auto-backup-manifest.txt' ||
+    name.startsWith('kharcha_auto_backup_') || isAutoBackupFilename(name);
+}
+
+async function readDesktopAppFiles(omitHeavy) {
+  const result = await invoke('read_app_files', { omitHeavy });
+  const files = Array.isArray(result) ? result : [];
+  return {
+    available: true,
+    files: files.map((file) => appFileRecord(file, file.data)),
+    omitted: files.some((file) => file.omitted || file.data === null || file.data === undefined),
+    errors: [],
+  };
+}
+
 export const nativeBridge = {
   platform,
   capabilities: {
@@ -173,6 +277,12 @@ export const nativeBridge = {
       return legacyAndroid.copyText(value);
     }
     return browserCopy(value);
+  },
+
+  async readAppFiles({ omitHeavy = false } = {}) {
+    if (isDesktop) return readDesktopAppFiles(omitHeavy);
+    if (isAndroid) return readAndroidAppFiles(omitHeavy);
+    return { available: false, files: [], omitted: false, errors: [] };
   },
 
   async getBackupDir() {

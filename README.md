@@ -11,7 +11,7 @@ Kharcha Tracker is an offline Nepali spending tracker shared by a browser, a Win
 Open **More → Backup & restore → Automatic backup**. The optional feature is disabled by default and works without OAuth, cloud API keys, or a cloud service.
 
 - Choose **Every 30 minutes**, **Hourly**, **Every 6 hours**, or **Daily**.
-- The snapshot includes all localStorage entries and all readable IndexedDB databases/object stores, plus restore-compatible transaction, shopping, wishlist, settings, category, and account fields.
+- The snapshot includes all localStorage entries, all readable IndexedDB databases/object stores (including blobs), and files from app-owned storage, plus restore-compatible transaction, shopping, wishlist, settings, category, and account fields. File capture never scans the whole device or accepts a page-supplied path.
 - **Windows desktop:** choose a native sync folder once. The folder can be a Dropbox, Google Drive, or other desktop-sync folder; the cloud client uploads the JSON files automatically. The selected path is stored by Rust in Tauri's app config directory, not supplied by the page.
 - **Android:** automatic backups are written with `@capacitor/filesystem` to public **Documents/Backups**.
 - **Browser:** backups fall back to timestamped JSON downloads.
@@ -60,8 +60,9 @@ The Tauri project is in `src-tauri/`. It provides these native commands through 
 - `pick_backup_dir` (rfd folder picker parented to the calling window)
 - `clear_backup_dir`
 - `write_backup`
+- `read_app_files` (app-owned data/config files only; no caller-supplied path)
 
-The Rust side validates automatic filenames, writes UTF-8 JSON, persists the chosen folder in `app.path().app_config_dir()`, and prunes only tracked automatic backups. Manual backup files are never deletion candidates.
+The Rust side validates automatic filenames, writes UTF-8 JSON, persists the chosen folder in `app.path().app_config_dir()`, and prunes only tracked automatic backups. Retention is restricted to 30–60 files, and manual backup files are never deletion candidates. File snapshots exclude backup bookkeeping and automatic backup files to avoid recursive growth.
 
 ```bash
 npm run build
