@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111a2e" />
+    <meta name="description" content="Pocketwise — a clean-room personal spending tracker." />
+    <title>Pocketwise · Spending tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <button class="brand" data-view="dashboard" aria-label="Pocketwise dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M8 23V9h8.5a5.5 5.5 0 0 1 0 11H8" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 14h4.5a1.5 1.5 0 0 1 0 3H12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="brand-copy"><strong>Pocketwise</strong><small>personal finance</small></span>
+        </button>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <p class="nav-label">OVERVIEW</p>
+          <button class="nav-item active" data-view="dashboard"><span data-icon="dashboard"></span>Dashboard</button>
+          <button class="nav-item" data-view="transactions"><span data-icon="transactions"></span>Transactions</button>
+          <button class="nav-item" data-view="budgets"><span data-icon="budget"></span>Budgets</button>
+          <button class="nav-item" data-view="reports"><span data-icon="reports"></span>Reports</button>
+          <p class="nav-label nav-label-spaced">PREFERENCES</p>
+          <button class="nav-item" data-view="settings"><span data-icon="settings"></span>Settings</button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="sidebar-note">
+            <span class="sidebar-note-icon" data-icon="shield"></span>
+            <div><strong>Private by design</strong><p>Your data stays on this device.</p></div>
+          </div>
+          <p class="sidebar-version">POCKETWISE · CLEAN-ROOM EDITION</p>
+        </div>
+      </aside>
+      <div class="sidebar-overlay" id="sidebar-overlay" data-action="close-mobile"></div>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-title-wrap">
+            <button class="mobile-menu" data-action="mobile-menu" aria-label="Open navigation"><span data-icon="menu"></span></button>
+            <div>
+              <p class="eyebrow">YOUR MONEY, SIMPLIFIED</p>
+              <h1 id="page-title">Dashboard</h1>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button theme-toggle" id="theme-toggle" data-action="toggle-theme" aria-label="Toggle color theme"></button>
+            <button class="button button-primary topbar-add" data-action="add-transaction"><span data-icon="plus"></span><span>Add transaction</span></button>
+          </div>
+        </header>
+
+        <div id="view-root" class="view-root"></div>
+        <footer class="app-footer"><span>Pocketwise</span><span>Local-first · Clean-room edition</span></footer>
+      </main>
+    </div>
+
+    <dialog class="modal" id="transaction-dialog">
+      <form id="transaction-form">
+        <input type="hidden" id="transaction-id" />
+        <div class="modal-header">
+          <div><p class="eyebrow">TRANSACTION</p><h2 id="transaction-dialog-title">Add a transaction</h2></div>
+          <button type="button" class="icon-button" data-close-dialog aria-label="Close"><span data-icon="close"></span></button>
+        </div>
+        <div class="form-grid">
+          <label class="field field-full"><span>Type</span><select id="transaction-type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+          <label class="field"><span>Amount</span><div class="input-with-symbol"><span id="amount-symbol">Rs</span><input id="transaction-amount" type="number" min="0.01" step="0.01" placeholder="0.00" required /></div></label>
+          <label class="field"><span>Date</span><input id="transaction-date" type="date" required /></label>
+          <label class="field field-full"><span>Description</span><input id="transaction-description" type="text" maxlength="100" placeholder="e.g. Groceries at the market" required /></label>
+          <label class="field field-full"><span>Category</span><input id="transaction-category" type="text" list="category-options" maxlength="60" placeholder="Choose or create a category" required /><datalist id="category-options"></datalist></label>
+          <label class="field field-full"><span>Notes <small>optional</small></span><textarea id="transaction-notes" rows="2" maxlength="300" placeholder="Add a little context"></textarea></label>
+          <label class="field field-full"><span>Repeat</span><select id="transaction-repeat"><option value="none">Does not repeat</option><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><small class="field-help" id="transaction-repeat-note">Recurring transactions automatically create due occurrences.</small></label>
+        </div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-dialog>Cancel</button><button type="submit" class="button button-primary" id="transaction-submit">Save transaction</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="modal modal-small" id="budget-dialog">
+      <form id="budget-form">
+        <input type="hidden" id="budget-id" />
+        <div class="modal-header">
+          <div><p class="eyebrow">BUDGET</p><h2 id="budget-dialog-title">Set a category budget</h2></div>
+          <button type="button" class="icon-button" data-close-dialog aria-label="Close"><span data-icon="close"></span></button>
+        </div>
+        <div class="form-grid">
+          <label class="field field-full"><span>Category</span><input id="budget-category" type="text" list="category-options" maxlength="60" placeholder="e.g. Food & Drink" required /></label>
+          <label class="field"><span>Monthly limit</span><div class="input-with-symbol"><span class="budget-amount-symbol">Rs</span><input id="budget-amount" type="number" min="1" step="0.01" placeholder="0" required /></div></label>
+          <label class="field"><span>Month</span><input id="budget-month" type="month" required /></label>
+        </div>
+        <div class="modal-actions"><button type="button" class="button button-secondary" data-close-dialog>Cancel</button><button type="submit" class="button button-primary" id="budget-submit">Save budget</button></div>
+      </form>
+    </dialog>
+
+    <input type="file" id="import-file" accept="application/json,.json" hidden />
+    <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-message"></span><button data-action="dismiss-toast" aria-label="Dismiss">×</button></div>
+  </body>
+</html>

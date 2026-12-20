@@ -1,0 +1,11 @@
+{
+  "name": "pocketwise-spending-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A clean-room personal spending tracker with local-first data.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "check": "node --check app.js && node --check server.js"
+  }
+}
