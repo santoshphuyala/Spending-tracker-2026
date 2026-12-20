@@ -53,23 +53,25 @@ html = replaceOnce(
   `<div id="root"></div>\n  <!-- Shared native bridge and automatic backup. Developer: Santosh Phuyal. -->\n  <script>${scriptSafe(frontend)}</script>`,
   'root element',
 );
+// The legacy minified app is opaque, so the few integration points are explicit
+// markers in web/template.html rather than fragile matches against compiler output.
 html = replaceOnce(
   html,
-  'const hy=',
-  `${components}\nconst hy=`,
-  'More screen component insertion point',
+  '/* KHARCHA COMPONENTS */',
+  `${components}\n`,
+  'shared React component marker',
 );
 html = replaceOnce(
   html,
-  'c.jsxs("div",{className:"bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl p-4 border border-emerald-200/60',
-  'c.jsx(KharchaBackupPanel,{key:"kharcha-backup-panel"}),c.jsxs("div",{className:"bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl p-4 border border-emerald-200/60',
-  'backup card insertion point',
+  '/* KHARCHA BACKUP PANEL */',
+  'c.jsx(KharchaBackupPanel,{key:"kharcha-backup-panel"}),',
+  'backup panel marker',
 );
 html = replaceOnce(
   html,
-  'c.jsx(ly,{activeTab:G,lang:y.language,onTabChange:C,onOpenAddModal:()=>f("expense")})',
-  'c.jsx(ly,{activeTab:G,lang:y.language,onTabChange:C,onOpenAddModal:()=>f("expense")}),c.jsx(KharchaAttribution,{key:"kharcha-attribution"})',
-  'attribution insertion point',
+  '/* KHARCHA ATTRIBUTION */',
+  'c.jsx(KharchaAttribution,{key:"kharcha-attribution"})',
+  'attribution marker',
 );
 
 await Promise.all([

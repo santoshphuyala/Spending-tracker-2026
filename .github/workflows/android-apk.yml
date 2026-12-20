@@ -2,6 +2,19 @@ name: Build Kharcha Android APK
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-apk.yml'
+  pull_request:
     paths:
       - 'android/**'
       - 'web/**'
@@ -22,23 +35,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
           cache: npm
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+      - name: Install Android SDK 36
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          sdkmanager_path="$(command -v sdkmanager || true)"
+          if [[ -z "$sdkmanager_path" && -n "$sdk_root" ]]; then
+            for candidate in "$sdk_root"/cmdline-tools/*/bin/sdkmanager; do
+              if [[ -x "$candidate" ]]; then
+                sdkmanager_path="$candidate"
+                break
+              fi
+            done
+          fi
+          if [[ -z "$sdkmanager_path" ]]; then
+            echo "Could not find sdkmanager under ANDROID_HOME/ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          yes | "$sdkmanager_path" --licenses >/dev/null || true
+          "$sdkmanager_path" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install JavaScript dependencies
         run: npm ci
-      - name: Build all-in-one HTML
-        run: npm run build
-      - name: Run tests
-        run: npm test
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=high
+      - name: Build and verify the web app
+        run: npm run check
       - name: Sync Capacitor Android plugins
         run: npx cap sync android
       - name: Verify Capacitor plugin manifest
@@ -46,8 +78,20 @@ jobs:
       - name: Assemble native debug APK
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK launcher metadata
+        working-directory: android
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          aapt="$sdk_root/build-tools/36.0.0/aapt"
+          test -x "$aapt"
+          badging="$("$aapt" dump badging "$apk")"
+          printf '%s\n' "$badging" | grep -E "^(application-icon-[0-9]+:|launchable-activity:)"
+          grep -Eq "^application-icon-[0-9]+:" <<<"$badging"
+          grep -Eq "^launchable-activity: name='com\\.kharchatracker\\.app" <<<"$badging"
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: kharcha-native-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

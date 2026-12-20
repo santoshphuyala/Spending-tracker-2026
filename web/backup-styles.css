@@ -11,6 +11,8 @@
 .kharcha-backup-panel * { box-sizing: border-box; }
 .dark .kharcha-backup-panel { background: #052e2b; border-color: #065f46; color: #d1fae5; }
 .kharcha-backup-heading { font-size: 14px; font-weight: 800; margin-bottom: 10px; }
+.kharcha-backup-warning { margin-bottom: 10px; padding: 8px 9px; border: 1px solid #fcd34d; border-radius: 9px; background: #fffbeb; color: #78350f; font-weight: 650; }
+.dark .kharcha-backup-warning { border-color: #92400e; background: #451a03; color: #fde68a; }
 .kharcha-backup-check { display: flex; align-items: center; gap: 7px; font-weight: 700; margin-bottom: 10px; }
 .kharcha-backup-check input { width: 17px; height: 17px; accent-color: #059669; }
 .kharcha-backup-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-weight: 600; }

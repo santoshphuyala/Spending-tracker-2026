@@ -25,9 +25,10 @@ test('Tauri runtime exposes the native backup commands through IPC', async () =>
           calls.push({ command, args });
           if (command === 'backup_dir') return 'C:\\KharchaBackups';
           if (command === 'pick_backup_dir') return 'D:\\Sync\\Kharcha';
-          if (command === 'read_app_files') return [{
-            path: 'data/note.txt', size: 5, mtime: 123, data: 'aGVsbG8=', omitted: false,
-          }];
+          if (command === 'read_app_files') return {
+            files: [{ path: 'data/note.txt', size: 5, mtime: 123, data: 'aGVsbG8=', omitted: false }],
+            errors: ['app-owned file traversal limit reached'],
+          };
           return 'ok';
         },
         transformCallback: () => 1,
@@ -46,6 +47,7 @@ test('Tauri runtime exposes the native backup commands through IPC', async () =>
     const appFiles = await window.KharchaNative.readAppFiles();
     assert.equal(appFiles.files[0].path, 'data/note.txt');
     assert.equal(appFiles.files[0].data, 'aGVsbG8=');
+    assert.deepEqual(appFiles.errors, ['app-owned file traversal limit reached']);
     const write = calls.find((call) => call.command === 'write_backup');
     assert.deepEqual(JSON.parse(JSON.stringify(write.args)), { filename, content: '{"ok":true}', keep: 45 });
     assert.ok(calls.some((call) => call.command === 'pick_backup_dir'));
